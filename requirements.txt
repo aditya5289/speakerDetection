@@ -1,0 +1,16 @@
+# Full application dependencies (includes the WavLM backend).
+# For CPU-only PyTorch, install torch from the CPU wheel index, e.g.:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+numpy>=1.26
+scipy>=1.11
+soundfile>=0.12
+matplotlib>=3.8
+pydantic>=2.6
+
+# Self-supervised speaker embedding backend (WavLM / XLS-R)
+torch>=2.1
+torchaudio>=2.1
+transformers>=4.40

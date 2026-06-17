@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio Forensics — Speaker Profile ID</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Audio Forensics <span class="accent">Speaker Profile Identification</span></h1>
+    <p class="subtitle">Self-supervised WavLM embeddings · enroll · identify · verify · profile</p>
+    <div id="status" class="status">Connecting…</div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1 · Enroll a speaker</h2>
+      <p class="hint">Add reference audio for a known speaker. Multiple samples improve the profile.</p>
+      <div class="row">
+        <input id="enroll-name" type="text" placeholder="Speaker name (e.g. Suspect A)" />
+        <input id="enroll-meta" type="text" placeholder="Notes / case ID (optional)" />
+      </div>
+      <div class="row">
+        <input id="enroll-file" type="file" accept="audio/*" />
+        <button id="enroll-rec" class="rec" type="button">● Record</button>
+        <button id="enroll-btn" type="button">Enroll</button>
+      </div>
+      <div id="enroll-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>2 · Identify (1:N)</h2>
+      <p class="hint">Match a questioned sample against all enrolled speakers and produce a forensic report.</p>
+      <div class="row">
+        <input id="identify-file" type="file" accept="audio/*" />
+        <button id="identify-rec" class="rec" type="button">● Record</button>
+        <button id="identify-btn" type="button">Identify</button>
+      </div>
+      <div id="identify-result" class="result"></div>
+      <img id="spectrogram" class="spectrogram hidden" alt="spectrogram" />
+    </section>
+
+    <section class="card">
+      <h2>3 · Verify (1:1)</h2>
+      <p class="hint">Compare a sample against one specific enrolled speaker.</p>
+      <div class="row">
+        <select id="verify-speaker"></select>
+        <input id="verify-file" type="file" accept="audio/*" />
+        <button id="verify-btn" type="button">Verify</button>
+      </div>
+      <div id="verify-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>4 · Speaker profile (acoustic screening)</h2>
+      <p class="hint">Estimate gender and age band from one clip, with the underlying acoustic measurements. Screening only — not identification.</p>
+      <div class="row">
+        <input id="profile-file" type="file" accept="audio/*" />
+        <button id="profile-rec" class="rec" type="button">● Record</button>
+        <button id="profile-btn" type="button">Analyze profile</button>
+      </div>
+      <div id="profile-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Enrolled speakers</h2>
+      <button id="refresh-btn" type="button" class="ghost">Refresh</button>
+      <table id="speakers-table">
+        <thead><tr><th>Name</th><th>Samples</th><th>ID</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <p>Decision support only — not a definitive forensic identification.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
