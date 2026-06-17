@@ -64,6 +64,7 @@ const recorded = {}; // buttonId -> Blob
 
 attachRecorder("enroll-rec", (blob) => { recorded["enroll"] = blob; $("enroll-result").textContent = "Recorded sample ready."; });
 attachRecorder("identify-rec", (blob) => { recorded["identify"] = blob; $("identify-result").textContent = "Recorded sample ready."; });
+attachRecorder("profile-rec", (blob) => { recorded["profile"] = blob; $("profile-result").textContent = "Recorded sample ready."; });
 
 function pickFile(inputId, key) {
   const f = $(inputId).files[0];
@@ -78,7 +79,7 @@ async function loadHealth() {
     const res = await api("/health");
     const h = await res.json();
     const el = $("status");
-    el.textContent = `Model: ${h.embedder} · dim ${h.embedding_dim} · ${h.sample_rate} Hz · threshold ${h.match_threshold}`;
+    el.textContent = `Model: ${h.embedder} · dim ${h.embedding_dim} · ${h.sample_rate} Hz · threshold ${h.match_threshold} · profile: ${h.profile_estimator}`;
     el.classList.add("ok");
   } catch (err) {
     const el = $("status");
@@ -204,6 +205,85 @@ $("verify-btn").onclick = async () => {
     out.innerHTML = `<div><strong>${decisionLabel(r.decision)}</strong> ` +
       `<span class="badge ${confidenceClass(r.confidence)}">${r.confidence}</span></div>` +
       `<div>Score ${r.score} vs threshold ${r.threshold} · ${r.name}</div>`;
+  } catch (err) {
+    out.innerHTML = `<span class="bad">${err.message}</span>`;
+  }
+};
+
+// ---------- profile ----------
+function profileBand(band) {
+  if (["very_high", "high"].includes(band)) return "ok";
+  if (band === "moderate") return "warn";
+  return "bad";
+}
+
+function renderDistribution(rows) {
+  return rows.map((r) => {
+    const pct = Math.max(0, Math.min(100, Math.round(r.percent)));
+    return `<div>${r.label} — ${r.percent}%</div>` +
+      `<div class="bar"><div style="width:${pct}%"></div></div>`;
+  }).join("");
+}
+
+function renderAcousticTable(title, rows) {
+  const body = rows.map((m) => {
+    const val = m.unit ? `${m.value}${m.unit}` : `${m.value}`;
+    return `<tr><td>${m.measure}</td><td class="mono">${val}</td><td>${m.reading || ""}</td></tr>`;
+  }).join("");
+  return `<div style="margin-top:8px"><strong>${title}</strong></div>` +
+    `<table><thead><tr><th>Measure</th><th>Value</th><th>Reading</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function renderProfile(rep) {
+  const s = rep.summary;
+  let html = "";
+  html += `<div><strong>Profile summary</strong></div>`;
+  html += `<div>Estimated gender: <strong>${s.gender.label}</strong> ` +
+    `<span class="badge ${profileBand(s.gender.band)}">${(s.gender.confidence * 100).toFixed(1)}% · ${s.gender.band}</span></div>`;
+  html += `<div>Estimated age: <strong>${s.age.label}</strong> ` +
+    `<span class="badge ${profileBand(s.age.band)}">${(s.age.confidence * 100).toFixed(1)}% · ${s.age.band}</span></div>`;
+  html += `<div style="margin-top:6px;color:var(--muted)">${s.text}</div>`;
+
+  html += `<div style="margin-top:12px"><strong>Confidence distribution</strong></div>`;
+  html += `<div style="margin-top:4px">gender</div>${renderDistribution(rep.distribution.gender)}`;
+  html += `<div>age</div>${renderDistribution(rep.distribution.age)}`;
+
+  html += `<div style="margin-top:12px"><strong>Acoustic profile</strong></div>`;
+  const a = rep.acoustic;
+  html += renderAcousticTable("Fundamental frequency (pitch)", a.pitch);
+  html += renderAcousticTable("Voice quality", a.voice_quality);
+  html += renderAcousticTable("Resonance (formants)", a.resonance);
+  html += renderAcousticTable("Spectral character", a.spectral);
+  html += renderAcousticTable("Temporal & prosody", a.prosody);
+
+  html += `<div style="margin-top:12px"><strong>Methodology & model performance</strong></div>`;
+  html += `<div style="color:var(--muted)">${rep.methodology.text}</div>`;
+  if (rep.methodology.metrics && rep.methodology.metrics.length) {
+    const body = rep.methodology.metrics.map((m) =>
+      `<tr><td>${m.task}</td><td class="mono">${m.accuracy}</td><td class="mono">${m.baseline}</td><td class="mono">${m.leak}</td></tr>`
+    ).join("");
+    html += `<table><thead><tr><th>Task</th><th>Accuracy</th><th>Baseline</th><th>Leak</th></tr></thead><tbody>${body}</tbody></table>`;
+  } else {
+    html += `<div class="warn" style="margin-top:4px">No trained model loaded — confidences are heuristic acoustic estimates, not validated accuracies.</div>`;
+  }
+
+  html += `<div style="margin-top:12px"><strong>Limitations</strong></div>`;
+  html += `<div class="warn">${rep.limitations.map((l) => "• " + l).join("<br>")}</div>`;
+  return html;
+}
+
+$("profile-btn").onclick = async () => {
+  const out = $("profile-result");
+  const file = pickFile("profile-file", "profile");
+  if (!file) { out.innerHTML = `<span class="bad">Choose or record an audio sample.</span>`; return; }
+  out.textContent = "Analyzing…";
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await api("/profile", { method: "POST", body: fd });
+    const r = await res.json();
+    out.innerHTML = renderProfile(r.report);
+    recorded["profile"] = null;
   } catch (err) {
     out.innerHTML = `<span class="bad">${err.message}</span>`;
   }

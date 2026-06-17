@@ -9,7 +9,7 @@
 <body>
   <header>
     <h1>Audio Forensics <span class="accent">Speaker Profile Identification</span></h1>
-    <p class="subtitle">Self-supervised WavLM embeddings · enroll · identify · verify</p>
+    <p class="subtitle">Self-supervised WavLM embeddings · enroll · identify · verify · profile</p>
     <div id="status" class="status">Connecting…</div>
   </header>
 
@@ -50,6 +50,17 @@
         <button id="verify-btn" type="button">Verify</button>
       </div>
       <div id="verify-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>4 · Speaker profile (acoustic screening)</h2>
+      <p class="hint">Estimate gender and age band from one clip, with the underlying acoustic measurements. Screening only — not identification.</p>
+      <div class="row">
+        <input id="profile-file" type="file" accept="audio/*" />
+        <button id="profile-rec" class="rec" type="button">● Record</button>
+        <button id="profile-btn" type="button">Analyze profile</button>
+      </div>
+      <div id="profile-result" class="result"></div>
     </section>
 
     <section class="card">

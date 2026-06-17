@@ -121,3 +121,6 @@ td.mono { font-family: ui-monospace, monospace; color: var(--muted); font-size: 
 footer { text-align: center; color: var(--muted); padding: 20px; font-size: 0.82rem; }
 
 .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--border); }
+.badge.ok { color: var(--accent-2); border-color: var(--accent-2); }
+.badge.warn { color: #ffd166; border-color: #ffd166; }
+.badge.bad { color: var(--danger); border-color: var(--danger); }

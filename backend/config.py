@@ -26,6 +26,8 @@ class Settings:
     embedder_backend: str
     wavlm_model: str
     xlsr_model: str
+    profile_backend: str
+    profile_model_dir: str | None
     target_sample_rate: int
     data_dir: Path
     db_path: Path
@@ -40,6 +42,8 @@ class Settings:
             embedder_backend=os.environ.get("EMBEDDER_BACKEND", "wavlm").strip().lower(),
             wavlm_model=os.environ.get("WAVLM_MODEL", "microsoft/wavlm-base-plus-sv"),
             xlsr_model=os.environ.get("XLSR_MODEL", "facebook/wav2vec2-xls-r-300m"),
+            profile_backend=os.environ.get("PROFILE_BACKEND", "heuristic").strip().lower(),
+            profile_model_dir=os.environ.get("PROFILE_MODEL_DIR") or None,
             target_sample_rate=int(os.environ.get("AF_SAMPLE_RATE", "16000")),
             data_dir=data_dir,
             db_path=Path(os.environ.get("AF_DB_PATH", str(data_dir / "speakers.db"))),

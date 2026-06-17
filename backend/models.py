@@ -11,6 +11,8 @@ class HealthResponse(BaseModel):
     embedding_dim: int
     sample_rate: int
     match_threshold: float
+    profile_estimator: str
+    profile_trained: bool
 
 
 class SpeakerOut(BaseModel):
@@ -56,3 +58,11 @@ class VerifyResponse(BaseModel):
 class DeleteResponse(BaseModel):
     deleted: bool
     speaker_id: str
+
+
+class ProfileResponse(BaseModel):
+    duration_seconds: float
+    estimator: str
+    is_trained: bool
+    features: dict
+    report: dict

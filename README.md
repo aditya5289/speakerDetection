@@ -27,6 +27,12 @@ fine-tune **XLS-R** offline on a GPU with the included script and plug it in.
   forensic report (decision band, confidence, top-2 margin warnings, provenance
   fingerprint).
 - **Verify (1:1)**: score a sample against one speaker vs. a threshold.
+- **Speaker profile (acoustic screening)**: estimate gender and age band from a
+  single clip, with the underlying acoustic measurements (F0, jitter, HNR,
+  formants F1–F3, spectral centroid, syllable rate, voiced fraction). The
+  default `heuristic` backend is a transparent, deterministic mapping from the
+  acoustics — clearly labelled as a *screening baseline*, not a trained model.
+  Train the multi-task CNN offline and set `PROFILE_BACKEND=cnn` to swap it in.
 - **Spectrogram + waveform** rendering for visual inspection.
 - **Pluggable embedding backend**: `wavlm` (default, SOTA) or `dummy`
   (deterministic, no model download — used for CI/tests/offline demos).
@@ -66,6 +72,8 @@ EMBEDDER_BACKEND=dummy uvicorn backend.main:app --port 8000
 | Variable             | Default                          | Description                                  |
 |----------------------|----------------------------------|----------------------------------------------|
 | `EMBEDDER_BACKEND`   | `wavlm`                          | `wavlm` or `dummy`                           |
+| `PROFILE_BACKEND`    | `heuristic`                      | `heuristic` (DSP baseline) or `cnn`          |
+| `PROFILE_MODEL_DIR`  | —                                | Trained CNN dir (required for `cnn`)         |
 | `WAVLM_MODEL`        | `microsoft/wavlm-base-plus-sv`   | HF model id for the WavLM backend            |
 | `XLSR_MODEL`         | `facebook/wav2vec2-xls-r-300m`   | Base model for offline fine-tuning           |
 | `AF_SAMPLE_RATE`     | `16000`                          | Target sample rate (Hz)                      |
@@ -87,6 +95,7 @@ EMBEDDER_BACKEND=dummy uvicorn backend.main:app --port 8000
 | DELETE | `/api/speakers/{id}`      | —                               | deletion result                  |
 | POST   | `/api/identify`           | `file`, `top_k?`                | ranked matches + forensic report |
 | POST   | `/api/verify`             | `speaker_id`, `file`            | 1:1 score + decision             |
+| POST   | `/api/profile`            | `file`                          | gender/age + acoustic profile    |
 | POST   | `/api/spectrogram`        | `file`                          | `image/png`                      |
 
 Example:
@@ -119,6 +128,35 @@ path,speaker
 
 The script saves a fine-tuned encoder + classification head + label map under
 `--output-dir`. See the module docstring for `--freeze-encoder` and other flags.
+
+## Training the gender/age profile CNN (GPU)
+
+The profile feature ships with a transparent acoustic-heuristic baseline so it
+works on CPU today. To replace it with a trained multi-task CNN (shared log-mel
+backbone, one head per attribute):
+
+```bash
+python scripts/train_profile_cnn.py \
+  --manifest data/profile_train.csv \
+  --epochs 30 --batch-size 16 --output-dir runs/profile-cnn
+```
+
+Manifest CSV (`path,gender,age_band[,speaker]` header):
+
+```csv
+path,gender,age_band,speaker
+/data/utt1.wav,male,18-30,spk001
+/data/utt2.wav,female,45+,spk002
+```
+
+The optional `speaker`/`language` column keeps groups disjoint between train and
+test in the reported cross-validation (the "leak" column shows how much a naive
+random split would over-state each score). The script exports `model.pt`,
+`labels.json`, and `metrics.json`; serve them with:
+
+```bash
+PROFILE_BACKEND=cnn PROFILE_MODEL_DIR=runs/profile-cnn uvicorn backend.main:app --port 8000
+```
 
 ## Development
 

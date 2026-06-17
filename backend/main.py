@@ -8,6 +8,7 @@ POST /api/speakers/enroll         enroll an utterance for a speaker (multipart)
 DELETE /api/speakers/{id}         delete a speaker and its utterances
 POST /api/identify                1:N identification + forensic report
 POST /api/verify                  1:1 verification against a speaker
+POST /api/profile                 acoustic speaker-profile (gender/age) report
 POST /api/spectrogram             render a spectrogram PNG for an upload
 """
 
@@ -28,9 +29,12 @@ from .models import (
     HealthResponse,
     IdentifyResponse,
     MatchOut,
+    ProfileResponse,
     SpeakerOut,
     VerifyResponse,
 )
+from .profile import ProfileEstimator, extract_features, get_profile_estimator
+from .profile_report import build_profile_report
 from .report import _confidence_band, _interpretation, build_report
 from .store import SpeakerStore
 from .viz import render_spectrogram_png
@@ -65,6 +69,10 @@ def _embedder_dep() -> Embedder:
     return get_embedder(get_settings())
 
 
+def _profile_dep() -> ProfileEstimator:
+    return get_profile_estimator(get_settings())
+
+
 async def _read_upload(file: UploadFile, settings: Settings) -> bytes:
     data = await file.read()
     if not data:
@@ -85,6 +93,7 @@ def _decode(data: bytes, settings: Settings) -> audio_utils.Waveform:
 def health(
     settings: Settings = Depends(get_settings),
     embedder: Embedder = Depends(_embedder_dep),
+    estimator: ProfileEstimator = Depends(_profile_dep),
 ) -> HealthResponse:
     return HealthResponse(
         status="ok",
@@ -92,6 +101,8 @@ def health(
         embedding_dim=embedder.dim,
         sample_rate=settings.target_sample_rate,
         match_threshold=settings.match_threshold,
+        profile_estimator=estimator.name,
+        profile_trained=estimator.is_trained,
     )
 
 
@@ -209,6 +220,37 @@ async def verify(
         threshold=settings.match_threshold,
         decision=_interpretation(float(score), settings.match_threshold),
         confidence=_confidence_band(float(score)),
+    )
+
+
+@app.post("/api/profile", response_model=ProfileResponse)
+async def profile(
+    file: UploadFile = File(...),
+    settings: Settings = Depends(get_settings),
+    embedder: Embedder = Depends(_embedder_dep),
+    estimator: ProfileEstimator = Depends(_profile_dep),
+) -> ProfileResponse:
+    data = await _read_upload(file, settings)
+    wav = _decode(data, settings)
+    samples = audio_utils.trim_silence(wav.samples, wav.sample_rate)
+    features = extract_features(samples, wav.sample_rate)
+    prediction = estimator.predict(features, samples, wav.sample_rate)
+    emb = embedder.embed(samples, wav.sample_rate)
+    report = build_profile_report(
+        features=features,
+        prediction=prediction,
+        estimator_name=estimator.name,
+        is_trained=estimator.is_trained,
+        sample_rate=wav.sample_rate,
+        duration_seconds=wav.duration_seconds,
+        fingerprint=fingerprint(emb),
+    )
+    return ProfileResponse(
+        duration_seconds=round(wav.duration_seconds, 3),
+        estimator=estimator.name,
+        is_trained=estimator.is_trained,
+        features=features.to_dict(),
+        report=report.to_dict(),
     )
 
 
