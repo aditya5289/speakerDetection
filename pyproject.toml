@@ -1,0 +1,21 @@
+[project]
+name = "audio-forensics-speaker-id"
+version = "0.1.0"
+description = "Audio forensics speaker profile identification with self-supervised transformers (WavLM/XLS-R)."
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/main.py" = ["B008"]  # FastAPI Depends/File/Form defaults in signatures
+"scripts/finetune_xlsr.py" = ["B008"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
